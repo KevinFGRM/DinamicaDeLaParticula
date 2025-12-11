@@ -1,0 +1,230 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Dinámica de la Partícula</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+    <header class="index">
+        <h1>Simulador de Dinámica de la Partícula</h1>
+        <p>Configura los parámetros y genera las gráficas resultantes</p>
+    </header>
+
+    <main class="contenedor">
+
+        <section class="card izquierda">
+            <h2>Parámetros Físicos</h2>
+
+            <label>Masa (kg): <span id="valor-masa">10</span></label>
+            <input id="input-masa" type="range" min="1" max="50" value="10" />
+
+            <label>Fuerza Aplicada (N): <span id="valor-fuerza">50</span></label>
+            <input id="input-fuerza" type="range" min="0" max="100" value="50" />
+
+            <label>Dirección de la Fuerza</label>
+            <select id="input-angulo">
+                <option value="0">0°</option>
+                <option value="45">45°</option>
+                <option value="90">90°</option>
+                <option value="135">135°</option>
+                <option value="180">180°</option>
+                <option value="225">225°</option>
+                <option value="270">270°</option>
+                <option value="315">315°</option>
+            </select>
+
+            <label>Duración del Análisis (segundos): <span id="valor-duracion">10</span></label>
+            <input id="input-duracion" type="range" min="1" max="20" value="10" />
+
+            <label>Velocidad Inicial (m/s): <span id="valor-velocidad">5</span></label>
+            <input id="input-velocidad" type="range" min="0" max="50" value="5" />
+
+            <div class="checks">
+                <label><input id="chk-friccion" type="checkbox" /> Activar Fricción</label>
+                <label><input id="chk-gravedad" type="checkbox" /> Activar Gravedad</label>
+            </div>
+
+            <button class="btn-guardar">Guardar Configuración</button>
+
+        </section>
+
+        <section class="card derecha">
+
+            <div class="titulo-header">
+                <h2>Configuraciones Guardadas</h2>
+            </div>
+
+            <div class="scroll">
+            </div>
+                <template id="plantilla">
+                    <div class="configuracion">
+                        <h3>Configuración 1</h3>
+                        <p>Masa: 5 kg | Fuerza: 30 N | Tiempo: 10s | Fuerza Inicial: 15 m/s</p>
+                        <p>Ángulo: 0°</p>
+
+                        <div class="tags">
+                            <span class="tag friccion">Con fricción</span>
+                            <span class="tag gravedad">Con gravedad</span>
+                        </div>
+
+                        <div class="botones">
+                            <button class="btn-cargar">Cargar</button>
+                            <button class="btn-ver">Ver Gráficas</button>
+                        </div>
+                    </div>
+                </template>
+        </section>
+
+    </main>
+
+    <div class="footer">
+        <button class="btn-generar">Generar Gráficas</button>
+    </div>
+    <script>
+
+        const inputMasa = document.getElementById("input-masa");
+        const inputFuerza = document.getElementById("input-fuerza");
+        const inputDuracion = document.getElementById("input-duracion");
+        const inputVelocidad = document.getElementById("input-velocidad");
+        const inputAngulo = document.getElementById("input-angulo");
+        const chkFriccion = document.getElementById("chk-friccion");
+        const chkGravedad = document.getElementById("chk-gravedad");
+
+        const spanMasa = document.getElementById("valor-masa");
+        const spanFuerza = document.getElementById("valor-fuerza");
+        const spanDuracion = document.getElementById("valor-duracion");
+        const spanVelocidad = document.getElementById("valor-velocidad");
+
+        inputMasa.addEventListener("input", function () {
+            spanMasa.textContent = inputMasa.value
+        });
+        inputFuerza.addEventListener("input", function () {
+            spanFuerza.textContent = inputFuerza.value
+        });
+        inputDuracion.addEventListener("input", function () {
+            spanDuracion.textContent = inputDuracion.value
+        });
+        inputVelocidad.addEventListener("input", function () {
+            spanVelocidad.textContent = inputVelocidad.value
+        });
+
+
+        document.querySelector(".btn-guardar").addEventListener("click", guardarSimulacion);
+
+        async function guardarSimulacion() {
+            const dto = {
+                masa: parseInt(inputMasa.value),
+                fuerza: parseInt(inputFuerza.value),
+                duracion: parseInt(inputDuracion.value),
+                velocidadInicial: parseInt(inputVelocidad.value),
+                angulo: parseInt(inputAngulo.value),
+                confriccion: chkFriccion.checked,
+                congravedad: chkGravedad.checked
+            };
+            console.log(chkGravedad.checked);
+
+            await fetch("/api/simulaciones", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dto)
+            });
+
+            alert("Configuración guardada");
+            cargarSimulaciones();
+            console.log(dto);
+        }
+
+        async function cargarSimulaciones() {
+            const contenedorScroll = document.querySelector(".scroll");
+            const plantilla = document.getElementById("plantilla");
+
+            contenedorScroll.innerHTML = "";
+
+            const response = await fetch("/api/simulaciones");
+            if (response.ok) {
+                const simulacion = await response.json();
+                let i = 1;
+                simulacion.forEach(sim => {
+
+                    let clon = plantilla.content.cloneNode(true);
+
+                    const titulo = clon.firstElementChild.children[0];
+                    const p1 = clon.firstElementChild.children[1];
+                    const p2 = clon.firstElementChild.children[2];
+                    const tags = clon.firstElementChild.children[3];
+                    const botones = clon.firstElementChild.children[4];
+
+                    titulo.textContent = `Simulación ${i}`;
+
+                    p1.textContent = `Masa: ${sim.masa} kg | Fuerza: ${sim.fuerza} N | Tiempo: ${sim.duracion}s | Vel. Inicial: ${sim.velocidadInicial} m/s`;
+                    p2.textContent = `Ángulo: ${sim.angulo}°`;
+
+                    tags.children[0].textContent = sim.conFriccion ? "Con fricción" : "Sin fricción";
+                    tags.children[1].textContent = sim.conGravedad ? "Con gravedad" : "Sin gravedad";
+                    console.log(sim);
+                    const btnCargar = botones.children[0];
+                    const btnVer = botones.children[1];
+                    btnCargar.addEventListener("click", () => {
+                        cargarAlPanel(sim);
+                    });
+
+                    btnVer.addEventListener("click", () => {
+                        sessionStorage.setItem("masa", sim.masa);
+                        sessionStorage.setItem("fuerza", sim.fuerza);
+                        sessionStorage.setItem("duracion", sim.duracion);
+                        sessionStorage.setItem("velocidadInicial", sim.velocidadInicial);
+                        sessionStorage.setItem("angulo", sim.angulo);
+                        sessionStorage.setItem("friccion", sim.conFriccion);
+                        sessionStorage.setItem("gravedad", sim.conGravedad);
+
+                        location.href = "graficas.html";
+                    });
+
+
+                    i++;
+
+                    contenedorScroll.appendChild(clon);
+                });
+            }
+        }
+
+        function cargarAlPanel(sim) {
+            inputMasa.value = sim.masa;
+            inputFuerza.value = sim.fuerza;
+            inputDuracion.value = sim.duracion;
+            inputVelocidad.value = sim.velocidadInicial;
+
+            spanMasa.textContent = sim.masa;
+            spanFuerza.textContent = sim.fuerza;
+            spanDuracion.textContent = sim.duracion;
+            spanVelocidad.textContent = sim.velocidadInicial;
+
+            inputAngulo.value = sim.angulo;
+            chkFriccion.checked = sim.conFriccion;
+            chkGravedad.checked = sim.conGravedad;
+        }
+
+        document.querySelector(".btn-generar").addEventListener("click", generarSimulacion);
+
+        function generarSimulacion() {
+            sessionStorage.setItem("masa", inputMasa.value);
+            sessionStorage.setItem("fuerza", inputFuerza.value);
+            sessionStorage.setItem("duracion", inputDuracion.value);
+            sessionStorage.setItem("velocidadInicial", inputVelocidad.value);
+            sessionStorage.setItem("angulo", inputAngulo.value);
+            sessionStorage.setItem("friccion", chkFriccion.checked);
+            sessionStorage.setItem("gravedad", chkGravedad.checked);
+
+            location.href = "graficas.html";
+        }
+
+        cargarSimulaciones();
+    </script>
+
+
+
+</body>
+</html>

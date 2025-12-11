@@ -1,0 +1,213 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis Gráfico</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+    <h1 class="g">Análisis Gráfico de la Simulación</h1>
+
+    <section class="card parametros">
+        <h2>Parámetros de la Simulación</h2>
+
+        <div class="parametros-generales">
+            <p><strong>Masa</strong></p>
+            <p><strong>Fuerza</strong></p>
+            <p><strong>Ángulo</strong></p>
+            <p><strong>Duración</strong></p>
+            <p><strong>Puntos de datos</strong></p>
+            <span>10 kg</span>
+            <span>50 N</span>
+            <span>0°</span>
+            <span>10.00 s</span>
+            <span>200</span>
+        </div>
+
+        <div class="tags-g">
+            <span class="tag-g friccion">Con fricción</span>
+            <span class="tag-g gravedad">Con gravedad</span>
+        </div>
+    </section>
+
+    <section class="graficas">
+
+        <div class="grafica card">
+            <h3>Fuerza Resultante vs Tiempo</h3>
+            <canvas id="grafFuerza"></canvas>
+        </div>
+
+        <div class="grafica card">
+            <h3>Aceleración vs Tiempo</h3>
+            <canvas id="grafAceleracion"></canvas>
+        </div>
+
+        <div class="grafica card">
+            <h3>Velocidad vs Tiempo</h3>
+            <canvas id="grafVelocidad"></canvas>
+        </div>
+
+        <div class="grafica card">
+            <h3>Posición vs Tiempo</h3>
+            <canvas id="grafPosicion"></canvas>
+        </div>
+
+    </section>
+
+    <section class="estadisticas">
+        <h2>Estadísticas de la Simulación</h2>
+
+        <div class="g-estadisticas">
+
+            <p class="g-card uno">
+                <strong id="f">Fuerza Máxima</strong>
+            </p>
+
+            <p class="g-card uno">
+                <strong id="a">Aceleración Máxima</strong>
+            </p>
+
+            <p class="g-card uno">
+                <strong id="v">Velocidad Máxima</strong>
+            </p>
+
+            <p class="g-card uno">
+                <strong id="d">Distancia Recorrida</strong>
+            </p>
+
+        </div>
+    </section>
+    <a href="index.html">Volver</a>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        function crearGrafica(canvas, etiquetas, valores, nombre, color) {
+            console.log(valores)
+            console.log(etiquetas)
+
+            new Chart(document.getElementById(canvas), {
+                type: "line",
+                data: {
+                    labels: etiquetas,
+                    datasets: [{
+                        label: nombre,
+                        data: valores,
+                        borderWidth: 2,
+                        borderColor: color,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    animation: true,
+                    scales: {
+                        x: { title: { display: true, text: "Tiempo (s)" } },
+                        y: { beginAtZero: false }
+                    }
+                }
+            });
+        }
+
+        function remplazar(a) {
+            return a.map(v => Number(v.replace(",", ".")));
+        }
+
+        function actualizarEstadisticas(resultado) {
+
+            const tiempos = remplazar(resultado.tiempo);
+            const fuerzas = remplazar(resultado.fuerza);
+            const aceleraciones = remplazar(resultado.aceleracion);
+            const velocidades = remplazar(resultado.velocidad);
+            const posicionesX = remplazar(resultado.posX);
+
+
+            const masa = parseFloat(sessionStorage.getItem("masa"));
+
+            const maxAceleracion = aceleraciones.reduce((max, current) => Math.max(max, Math.abs(current)), 0);
+
+            const maxFuerzaResultante = maxAceleracion * masa;
+
+            const maxVelocidad = velocidades.reduce((max, current) => Math.max(max, current), 0);
+
+            const distanciaRecorrida = posicionesX[posicionesX.length - 1];
+
+
+            document.getElementById("f").textContent = `Fuerza Máxima ${maxFuerzaResultante.toFixed(2)} N`;
+
+            document.getElementById("a").textContent = `Aceleración Máxima ${maxAceleracion.toFixed(2)} m/s²`;
+
+            document.getElementById("v").textContent = `Velocidad Máxima ${maxVelocidad.toFixed(2)} m/s`;
+
+            document.getElementById("d").textContent = `Distancia Recorrida ${distanciaRecorrida.toFixed(2)} m`;
+
+        }
+
+        async function calcular() {
+
+            const masa = parseFloat(sessionStorage.getItem("masa"));
+            const fuerza = parseFloat(sessionStorage.getItem("fuerza"));
+            const duracion = parseFloat(sessionStorage.getItem("duracion"));
+            const velocidadInicial = parseFloat(sessionStorage.getItem("velocidadInicial"));
+            const angulo = parseFloat(sessionStorage.getItem("angulo"));
+            const friccion = sessionStorage.getItem("friccion") == "true";
+            const gravedad = sessionStorage.getItem("gravedad") == "true";
+
+            const spans = document.querySelectorAll(".parametros-generales span");
+            spans[0].textContent = masa + " kg";
+            spans[1].textContent = fuerza + " N";
+            spans[2].textContent = angulo + "°";
+            spans[3].textContent = duracion.toFixed(2) + " s";
+            spans[4].textContent = 200;
+
+            document.querySelector(".tag-g.friccion").textContent =
+                friccion ? "Con fricción" : "Sin fricción";
+
+            document.querySelector(".tag-g.gravedad").textContent =
+                gravedad ? "Con gravedad" : "Sin gravedad";
+
+            const dto = {
+                masa: masa,
+                fuerza: fuerza,
+                duracion: duracion,
+                velocidadInicial: velocidadInicial,
+                angulo: angulo,
+                conFriccion: friccion,
+                conGravedad: gravedad
+            };
+
+            const response = await fetch("/api/simulaciones", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dto)
+            });
+
+            const resultado = await response.json();
+
+            console.log(resultado);
+            actualizarEstadisticas(resultado);
+            crearGrafica("grafFuerza", resultado.tiempo, remplazar(resultado.fuerza), "Fuerza (N)", "darkred");
+            crearGrafica("grafAceleracion", resultado.tiempo, remplazar(resultado.aceleracion), "Aceleración", "darkorange");
+            crearGrafica("grafVelocidad", resultado.tiempo, remplazar(resultado.velocidad), "Velocidad", "coral");
+            crearGrafica("grafPosicion", resultado.tiempo, remplazar(resultado.posX), "Posición", "indigo");
+
+        }
+
+        calcular();
+
+        sessionStorage.removeItem("masa");
+        sessionStorage.removeItem("fuerza");
+        sessionStorage.removeItem("duracion");
+        sessionStorage.removeItem("velocidadInicial");
+        sessionStorage.removeItem("angulo");
+        sessionStorage.removeItem("friccion");
+        sessionStorage.removeItem("gravedad");
+
+    </script>
+
+
+</body>
+</html>
